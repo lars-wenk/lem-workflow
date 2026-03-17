@@ -13,6 +13,8 @@ export type EnvConfig = {
   temporalTaskQueue: string;
   thinkingBaseUrl: string | null;
   thinkingServiceToken: string | null;
+  lemApiBaseUrl: string | null;
+  lemApiServiceToken: string | null;
 };
 
 function parseNumber(value: string | undefined, fallback: number): number {
@@ -37,6 +39,8 @@ export function loadEnv(): EnvConfig {
     temporalNamespace: process.env.TEMPORAL_NAMESPACE ?? "default",
     temporalTaskQueue: process.env.TEMPORAL_TASK_QUEUE ?? "workflow-control",
     thinkingBaseUrl: process.env.THINKING_BASE_URL ?? null,
-    thinkingServiceToken: process.env.THINKING_SERVICE_TOKEN ?? null
+    thinkingServiceToken: process.env.THINKING_SERVICE_TOKEN ?? null,
+    lemApiBaseUrl: process.env.LEM_API_BASE_URL ?? null,
+    lemApiServiceToken: process.env.LEM_API_SERVICE_TOKEN ?? null
   };
 }

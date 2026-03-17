@@ -35,6 +35,27 @@ const workflowPolicies: Record<WorkflowType, WorkflowPolicy> = {
     execution_mode_default: "ASYNC_DURABLE",
     default_timeout_seconds: 600,
     max_attempts: 5
+  },
+  APPLY_FRAME_STRUCTURE_WORKFLOW: {
+    review_required: false,
+    result_kind: "apply_operation",
+    execution_mode_default: "ASYNC_DURABLE",
+    default_timeout_seconds: 300,
+    max_attempts: 3
+  },
+  APPLY_ALIGN_NOTES_IN_FRAME_WORKFLOW: {
+    review_required: false,
+    result_kind: "apply_operation",
+    execution_mode_default: "ASYNC_DURABLE",
+    default_timeout_seconds: 300,
+    max_attempts: 3
+  },
+  APPLY_CLUSTER_RESULT_WORKFLOW: {
+    review_required: false,
+    result_kind: "apply_operation",
+    execution_mode_default: "ASYNC_DURABLE",
+    default_timeout_seconds: 600,
+    max_attempts: 3
   }
 };
 

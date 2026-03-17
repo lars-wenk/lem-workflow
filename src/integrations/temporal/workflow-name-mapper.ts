@@ -5,7 +5,10 @@ const workflowNames: Record<WorkflowType, string> = {
   FRAME_ANALYSIS_WORKFLOW: "AnalyzeContextFrameWorkflow",
   FRAME_STRUCTURE_SUGGESTION_WORKFLOW: "SuggestFrameStructureWorkflow",
   ALIGN_NOTES_IN_FRAME_WORKFLOW: "AlignNotesInFrameWorkflow",
-  PREPARE_CLUSTER_PREVIEW_WORKFLOW: "PrepareClusterPreviewWorkflow"
+  PREPARE_CLUSTER_PREVIEW_WORKFLOW: "PrepareClusterPreviewWorkflow",
+  APPLY_FRAME_STRUCTURE_WORKFLOW: "ApplyFrameStructureWorkflow",
+  APPLY_ALIGN_NOTES_IN_FRAME_WORKFLOW: "ApplyAlignNotesInFrameWorkflow",
+  APPLY_CLUSTER_RESULT_WORKFLOW: "ApplyClusterResultWorkflow"
 };
 
 export function getTemporalWorkflowName(workflowType: WorkflowType): string {

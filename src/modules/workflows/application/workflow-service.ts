@@ -1,8 +1,11 @@
 import { AppError } from "../../../platform/errors/app-error.js";
 import type {
   StartWorkflowResult,
+  WorkflowApplyRequest,
+  WorkflowApplyResponse,
   WorkflowRequestInput,
   WorkflowRequestRecord,
+  WorkflowReviewDecisionRecord,
   WorkflowRunRecord,
   WorkflowRunOutput
 } from "../domain/workflow-types.js";
@@ -13,14 +16,18 @@ import type { WorkflowResultRepository } from "../infrastructure/workflow-result
 import type { WorkflowAuditRepository } from "../infrastructure/workflow-audit-repository.js";
 import type { WorkflowEventPublisher } from "../infrastructure/workflow-event-publisher.js";
 import type { WorkflowRuntime } from "../infrastructure/workflow-runtime.js";
+import type { WorkflowReviewDecisionRepository } from "../infrastructure/workflow-review-decision-repository.js";
+import type { LemApiApplyClient } from "../../../integrations/lem-api/apply-client.js";
 
 type WorkflowServiceInput = {
   workflowRequestRepository: WorkflowRequestRepository;
   workflowRunRepository: WorkflowRunRepository;
   workflowResultRepository: WorkflowResultRepository;
+  workflowReviewDecisionRepository: WorkflowReviewDecisionRepository;
   workflowAuditRepository: WorkflowAuditRepository;
   workflowEventPublisher: WorkflowEventPublisher;
   workflowRuntime: WorkflowRuntime;
+  lemApiApplyClient: LemApiApplyClient;
 };
 
 function createId(prefix: string): string {
@@ -133,27 +140,186 @@ export class WorkflowService {
   }
 
   async getWorkflowRun(workflowRunId: string): Promise<WorkflowRunOutput> {
-    const run = await this.dependencies.workflowRunRepository.findById(workflowRunId);
+    const { request, run } = await this.getRunWithRequest(workflowRunId);
+    return this.buildOutput(request, run);
+  }
 
-    if (run === null) {
+  async getWorkflowResult(workflowRunId: string) {
+    await this.getRunWithRequest(workflowRunId);
+    const result = await this.dependencies.workflowResultRepository.findLatestByRunId(workflowRunId);
+
+    if (result === null) {
       throw new AppError({
         statusCode: 404,
-        code: "workflow_run_not_found",
-        message: "Workflow run was not found."
+        code: "workflow_result_not_found",
+        message: "Workflow result was not found."
       });
     }
 
-    const request = await this.dependencies.workflowRequestRepository.findById(run.workflow_request_id);
+    return result;
+  }
 
-    if (request === null) {
+  async submitReviewDecision(input: {
+    workflow_run_id: string;
+    workflow_result_id: string;
+    decision: "accept" | "reject" | "apply_later";
+    decided_by_user_id: string;
+    decided_at: string;
+    comment?: string;
+  }): Promise<WorkflowRunOutput> {
+    const { request, run } = await this.getRunWithRequest(input.workflow_run_id);
+    const result = await this.dependencies.workflowResultRepository.findById(input.workflow_result_id);
+
+    if (result === null || result.workflow_run_id !== run.id) {
       throw new AppError({
-        statusCode: 500,
-        code: "workflow_request_missing",
-        message: "Workflow request record is missing for the run."
+        statusCode: 404,
+        code: "workflow_result_not_found",
+        message: "Workflow result was not found for the requested run."
       });
     }
+
+    const nextReviewState = input.decision === "accept"
+      ? "accepted"
+      : input.decision === "reject"
+        ? "rejected"
+        : "pending";
+
+    await this.dependencies.workflowResultRepository.save({
+      ...result,
+      review_state: nextReviewState
+    });
+
+    const reviewDecision: WorkflowReviewDecisionRecord = {
+      id: createId("wfreview"),
+      workflow_run_id: run.id,
+      workflow_result_id: result.id,
+      decision: input.decision,
+      decided_by_user_id: input.decided_by_user_id,
+      decided_at: input.decided_at,
+      comment: input.comment
+    };
+
+    await this.dependencies.workflowReviewDecisionRepository.save(reviewDecision);
+
+    await this.dependencies.workflowAuditRepository.save({
+      id: createId("wfaudit"),
+      workflow_run_id: run.id,
+      organization_id: request.organization_id,
+      team_id: request.team_id,
+      canvas_id: request.canvas_id,
+      actor_user_id: input.decided_by_user_id,
+      action: input.decision === "accept"
+        ? "workflow.result.accepted"
+        : input.decision === "reject"
+          ? "workflow.result.rejected"
+          : "workflow.result.apply_later",
+      reference_type: "review",
+      reference_id: reviewDecision.id,
+      metadata: {
+        workflow_result_id: result.id,
+        decision: input.decision,
+        comment: input.comment
+      },
+      created_at: input.decided_at
+    });
+
+    await this.dependencies.workflowEventPublisher.publish({
+      type: input.decision === "accept"
+        ? "workflow.result.accepted"
+        : input.decision === "reject"
+          ? "workflow.result.rejected"
+          : "workflow.result.apply_later",
+      payload: {
+        workflow_run_id: run.id,
+        workflow_result_id: result.id,
+        decision: input.decision,
+        decided_by_user_id: input.decided_by_user_id,
+        decided_at: input.decided_at
+      }
+    });
 
     return this.buildOutput(request, run);
+  }
+
+  async requestApply(input: WorkflowApplyRequest): Promise<WorkflowApplyResponse> {
+    const { request, run } = await this.getRunWithRequest(input.workflow_run_id);
+    const result = await this.dependencies.workflowResultRepository.findById(input.workflow_result_id);
+
+    if (result === null || result.workflow_run_id !== run.id) {
+      throw new AppError({
+        statusCode: 404,
+        code: "workflow_result_not_found",
+        message: "Workflow result was not found for the requested run."
+      });
+    }
+
+    if (result.review_state !== "accepted") {
+      throw new AppError({
+        statusCode: 409,
+        code: "workflow_result_not_accepted",
+        message: "Workflow result must be accepted before apply can be requested."
+      });
+    }
+
+    await this.dependencies.workflowAuditRepository.save({
+      id: createId("wfaudit"),
+      workflow_run_id: run.id,
+      organization_id: request.organization_id,
+      team_id: request.team_id,
+      canvas_id: request.canvas_id,
+      actor_user_id: input.requested_by_user_id,
+      action: "workflow.apply.requested",
+      reference_type: "result",
+      reference_id: result.id,
+      metadata: {
+        requested_at: input.requested_at
+      },
+      created_at: input.requested_at
+    });
+
+    await this.dependencies.workflowEventPublisher.publish({
+      type: "workflow.apply.requested",
+      payload: {
+        workflow_run_id: run.id,
+        workflow_result_id: result.id,
+        requested_by_user_id: input.requested_by_user_id,
+        requested_at: input.requested_at
+      }
+    });
+
+    const applyWorkflowRequestId = createId("wfreq");
+    const applyRun = await this.startWorkflow({
+      workflow_request_id: applyWorkflowRequestId,
+      workflow_type: mapPreviewToApplyWorkflow(run.workflow_type),
+      organization_id: request.organization_id,
+      team_id: request.team_id,
+      canvas_id: request.canvas_id,
+      scope_type: request.scope_type,
+      frame_ids: request.frame_ids,
+      selected_node_ids: request.selected_node_ids,
+      initiated_by_user_id: input.requested_by_user_id,
+      requested_action: "apply",
+      parameters: {
+        ...request.parameters,
+        review_mode: "optional"
+      },
+      privacy_scope: request.privacy_scope,
+      requested_at: input.requested_at,
+      request_correlation_id: `${request.request_correlation_id}:apply:${result.id}`,
+      execution_mode: "ASYNC_DURABLE",
+      idempotency_key: `${request.idempotency_key}:apply:${result.id}`,
+      scope_snapshot: request.scope_snapshot,
+      source_workflow_run_id: run.id,
+      source_workflow_result_id: result.id
+    });
+
+    return {
+      workflow_run_id: run.id,
+      workflow_result_id: result.id,
+      apply_workflow_run_id: applyRun.run.id,
+      apply_status: "queued",
+      message: `Apply workflow ${applyRun.run.id} was started.`
+    };
   }
 
   private validateInput(input: WorkflowRequestInput): void {
@@ -173,11 +339,19 @@ export class WorkflowService {
       });
     }
 
-    if (input.requested_action === "apply") {
+    if (input.requested_action === "apply" && !input.workflow_type.startsWith("APPLY_")) {
       throw new AppError({
         statusCode: 400,
         code: "apply_not_supported",
         message: "Apply workflows are designed but not yet enabled in Phase 2."
+      });
+    }
+
+    if (input.workflow_type.startsWith("APPLY_") && input.source_workflow_result_id === undefined) {
+      throw new AppError({
+        statusCode: 400,
+        code: "source_result_missing",
+        message: "Apply workflows require a source workflow result reference."
       });
     }
   }
@@ -193,6 +367,7 @@ export class WorkflowService {
     return {
       workflow_run_id: run.id,
       workflow_type: run.workflow_type,
+      requested_action: request.requested_action,
       status: run.status,
       started_at: run.started_at,
       updated_at: run.updated_at,
@@ -221,7 +396,57 @@ export class WorkflowService {
         temporal_workflow_id: run.temporal_workflow_id,
         temporal_run_id: run.temporal_run_id,
         request_correlation_id: request.request_correlation_id
-      }
+      },
+      source_reference: request.source_workflow_run_id || request.source_workflow_result_id
+        ? {
+            workflow_run_id: request.source_workflow_run_id,
+            workflow_result_id: request.source_workflow_result_id
+          }
+        : undefined
     };
+  }
+
+  private async getRunWithRequest(workflowRunId: string): Promise<{
+    request: WorkflowRequestRecord;
+    run: WorkflowRunRecord;
+  }> {
+    const run = await this.dependencies.workflowRunRepository.findById(workflowRunId);
+
+    if (run === null) {
+      throw new AppError({
+        statusCode: 404,
+        code: "workflow_run_not_found",
+        message: "Workflow run was not found."
+      });
+    }
+
+    const request = await this.dependencies.workflowRequestRepository.findById(run.workflow_request_id);
+
+    if (request === null) {
+      throw new AppError({
+        statusCode: 500,
+        code: "workflow_request_missing",
+        message: "Workflow request record is missing for the run."
+      });
+    }
+
+    return { request, run };
+  }
+}
+
+function mapPreviewToApplyWorkflow(previewWorkflowType: WorkflowRunRecord["workflow_type"]): WorkflowRunRecord["workflow_type"] {
+  switch (previewWorkflowType) {
+    case "ALIGN_NOTES_IN_FRAME_WORKFLOW":
+      return "APPLY_ALIGN_NOTES_IN_FRAME_WORKFLOW";
+    case "FRAME_STRUCTURE_SUGGESTION_WORKFLOW":
+      return "APPLY_FRAME_STRUCTURE_WORKFLOW";
+    case "PREPARE_CLUSTER_PREVIEW_WORKFLOW":
+      return "APPLY_CLUSTER_RESULT_WORKFLOW";
+    default:
+      throw new AppError({
+        statusCode: 409,
+        code: "apply_not_supported_for_workflow",
+        message: `Workflow type ${previewWorkflowType} does not support apply.`
+      });
   }
 }

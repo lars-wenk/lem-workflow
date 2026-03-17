@@ -5,7 +5,10 @@ export type WorkflowType =
   | "FRAME_ANALYSIS_WORKFLOW"
   | "FRAME_STRUCTURE_SUGGESTION_WORKFLOW"
   | "ALIGN_NOTES_IN_FRAME_WORKFLOW"
-  | "PREPARE_CLUSTER_PREVIEW_WORKFLOW";
+  | "PREPARE_CLUSTER_PREVIEW_WORKFLOW"
+  | "APPLY_FRAME_STRUCTURE_WORKFLOW"
+  | "APPLY_ALIGN_NOTES_IN_FRAME_WORKFLOW"
+  | "APPLY_CLUSTER_RESULT_WORKFLOW";
 
 export type WorkflowExecutionMode = "SYNC_SHORT_ACTION" | "ASYNC_DURABLE" | "FUTURE_STREAMING";
 
@@ -28,7 +31,8 @@ export type WorkflowResultKind =
   | "analysis"
   | "suggestion_preview"
   | "layout_preview"
-  | "cluster_preview";
+  | "cluster_preview"
+  | "apply_operation";
 
 export type WorkflowParameters = {
   summary_style?: "concise" | "detailed" | "bullet";
@@ -37,6 +41,30 @@ export type WorkflowParameters = {
   cluster_goal?: "theme_detection" | "dedupe" | "synthesis";
   include_edges?: boolean;
   review_mode?: "required" | "optional";
+};
+
+export type WorkflowScopeSnapshot = {
+  nodes: Array<{
+    node_id: string;
+    text: string;
+    thinking_type: string;
+    position: {
+      x: number;
+      y: number;
+    };
+    frame_id: string | null;
+  }>;
+  edges: Array<{
+    edge_id: string;
+    source_node_id: string;
+    target_node_id: string;
+    relationship?: string;
+  }>;
+  frame_metadata: Array<{
+    frame_id: string;
+    frame_title: string;
+    frame_description?: string;
+  }>;
 };
 
 export type WorkflowPrivacyScope = {
@@ -64,6 +92,9 @@ export type WorkflowRequestInput = {
   request_correlation_id: string;
   execution_mode: WorkflowExecutionMode;
   idempotency_key: string;
+  scope_snapshot?: WorkflowScopeSnapshot;
+  source_workflow_run_id?: string;
+  source_workflow_result_id?: string;
 };
 
 export type WorkflowRequestRecord = WorkflowRequestInput & {
@@ -104,6 +135,16 @@ export type WorkflowResultRecord = {
   created_at: string;
 };
 
+export type WorkflowReviewDecisionRecord = {
+  id: string;
+  workflow_run_id: string;
+  workflow_result_id: string;
+  decision: "accept" | "reject" | "apply_later";
+  decided_by_user_id: string;
+  decided_at: string;
+  comment?: string;
+};
+
 export type WorkflowAuditRecord = {
   id: string;
   workflow_run_id: string;
@@ -121,6 +162,7 @@ export type WorkflowAuditRecord = {
 export type WorkflowRunOutput = {
   workflow_run_id: string;
   workflow_type: WorkflowType;
+  requested_action: WorkflowRequestedAction;
   status: WorkflowStatus;
   started_at?: string;
   updated_at: string;
@@ -151,6 +193,10 @@ export type WorkflowRunOutput = {
     temporal_run_id?: string;
     request_correlation_id: string;
   };
+  source_reference?: {
+    workflow_run_id?: string;
+    workflow_result_id?: string;
+  };
   usage_summary?: {
     provider?: string;
     model?: string;
@@ -165,4 +211,19 @@ export type StartWorkflowResult = {
   request: WorkflowRequestRecord;
   run: WorkflowRunRecord;
   output: WorkflowRunOutput;
+};
+
+export type WorkflowApplyRequest = {
+  workflow_run_id: string;
+  workflow_result_id: string;
+  requested_by_user_id: string;
+  requested_at: string;
+};
+
+export type WorkflowApplyResponse = {
+  workflow_run_id: string;
+  workflow_result_id: string;
+  apply_workflow_run_id: string;
+  apply_status: "queued";
+  message: string;
 };

@@ -5,13 +5,21 @@ import type { WorkflowResultRepository } from "../../modules/workflows/infrastru
 import type { WorkflowAuditRepository } from "../../modules/workflows/infrastructure/workflow-audit-repository.js";
 import type { WorkflowEventPublisher } from "../../modules/workflows/infrastructure/workflow-event-publisher.js";
 import type { WorkflowRuntime } from "../../modules/workflows/infrastructure/workflow-runtime.js";
+import type { ThinkingClient } from "../../integrations/lem-thinking/thinking-client.js";
+import type { WorkflowReviewDecisionRepository } from "../../modules/workflows/infrastructure/workflow-review-decision-repository.js";
+import type { LemApiApplyClient } from "../../integrations/lem-api/apply-client.js";
 
 export type ApplicationServices = {
   workflowService: WorkflowService;
   workflowRequestRepository: WorkflowRequestRepository;
   workflowRunRepository: WorkflowRunRepository;
   workflowResultRepository: WorkflowResultRepository;
+  workflowReviewDecisionRepository: WorkflowReviewDecisionRepository;
   workflowAuditRepository: WorkflowAuditRepository;
   workflowEventPublisher: WorkflowEventPublisher;
   workflowRuntime: WorkflowRuntime;
+  thinkingClient: ThinkingClient;
+  lemApiApplyClient: LemApiApplyClient;
 };
+
+export type PersistenceServices = Omit<ApplicationServices, "workflowService" | "thinkingClient" | "lemApiApplyClient">;

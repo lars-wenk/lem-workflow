@@ -35,7 +35,10 @@ const workflowStartBodySchema = Type.Object({
     Type.Literal("FRAME_ANALYSIS_WORKFLOW"),
     Type.Literal("FRAME_STRUCTURE_SUGGESTION_WORKFLOW"),
     Type.Literal("ALIGN_NOTES_IN_FRAME_WORKFLOW"),
-    Type.Literal("PREPARE_CLUSTER_PREVIEW_WORKFLOW")
+    Type.Literal("PREPARE_CLUSTER_PREVIEW_WORKFLOW"),
+    Type.Literal("APPLY_FRAME_STRUCTURE_WORKFLOW"),
+    Type.Literal("APPLY_ALIGN_NOTES_IN_FRAME_WORKFLOW"),
+    Type.Literal("APPLY_CLUSTER_RESULT_WORKFLOW")
   ]),
   organization_id: Type.String(),
   team_id: Type.Optional(Type.String()),
@@ -71,10 +74,53 @@ const workflowStartBodySchema = Type.Object({
     Type.Literal("ASYNC_DURABLE"),
     Type.Literal("FUTURE_STREAMING")
   ]),
-  idempotency_key: Type.String()
+  idempotency_key: Type.String(),
+  source_workflow_run_id: Type.Optional(Type.String()),
+  source_workflow_result_id: Type.Optional(Type.String()),
+  scope_snapshot: Type.Optional(Type.Object({
+    nodes: Type.Array(Type.Object({
+      node_id: Type.String(),
+      text: Type.String(),
+      thinking_type: Type.String(),
+      position: Type.Object({
+        x: Type.Number(),
+        y: Type.Number()
+      }),
+      frame_id: Type.Union([Type.String(), Type.Null()])
+    })),
+    edges: Type.Array(Type.Object({
+      edge_id: Type.String(),
+      source_node_id: Type.String(),
+      target_node_id: Type.String(),
+      relationship: Type.Optional(Type.String())
+    })),
+    frame_metadata: Type.Array(Type.Object({
+      frame_id: Type.String(),
+      frame_title: Type.String(),
+      frame_description: Type.Optional(Type.String())
+    }))
+  }))
+});
+const reviewDecisionBodySchema = Type.Object({
+  workflow_result_id: Type.String(),
+  decision: Type.Union([
+    Type.Literal("accept"),
+    Type.Literal("reject"),
+    Type.Literal("apply_later")
+  ]),
+  decided_by_user_id: Type.String(),
+  decided_at: Type.String(),
+  comment: Type.Optional(Type.String())
+});
+const applyRequestBodySchema = Type.Object({
+  workflow_result_id: Type.String(),
+  requested_by_user_id: Type.String(),
+  requested_at: Type.String()
 });
 
 type WorkflowStartBody = Static<typeof workflowStartBodySchema>;
+type ReviewDecisionBody = Static<typeof reviewDecisionBodySchema>;
+type ApplyRequestBody = Static<typeof applyRequestBodySchema>;
 
 type WorkflowRoutesOptions = {
   workflowService: WorkflowService;
@@ -100,6 +146,28 @@ const workflowRoutes: FastifyPluginAsync<WorkflowRoutesOptions> = async (
   app.get<{ Params: { workflowRunId: string } }>(
     "/:workflowRunId",
     async (request) => options.workflowService.getWorkflowRun(request.params.workflowRunId)
+  );
+  app.get<{ Params: { workflowRunId: string } }>(
+    "/:workflowRunId/result",
+    async (request) => options.workflowService.getWorkflowResult(request.params.workflowRunId)
+  );
+  app.post<{ Params: { workflowRunId: string }; Body: ReviewDecisionBody }>(
+    "/:workflowRunId/review-decisions",
+    { schema: { body: reviewDecisionBodySchema } },
+    async (request) =>
+      options.workflowService.submitReviewDecision({
+        workflow_run_id: request.params.workflowRunId,
+        ...request.body
+      })
+  );
+  app.post<{ Params: { workflowRunId: string }; Body: ApplyRequestBody }>(
+    "/:workflowRunId/apply",
+    { schema: { body: applyRequestBodySchema } },
+    async (request, reply) =>
+      reply.status(202).send(await options.workflowService.requestApply({
+        workflow_run_id: request.params.workflowRunId,
+        ...request.body
+      }))
   );
 };
 
