@@ -1,4 +1,3 @@
-import fp from "fastify-plugin";
 import type { FastifyPluginAsync } from "fastify";
 
 const healthRoutes: FastifyPluginAsync = async (app): Promise<void> => {
@@ -8,4 +7,4 @@ const healthRoutes: FastifyPluginAsync = async (app): Promise<void> => {
   }));
 };
 
-export default fp(healthRoutes);
+export default healthRoutes;

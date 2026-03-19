@@ -39,6 +39,8 @@ export type ThinkingRequestContract = {
   client_context?: {
     source?: string;
     surface?: string;
+    workflow_run_id?: string;
+    request_correlation_id?: string;
   };
 };
 

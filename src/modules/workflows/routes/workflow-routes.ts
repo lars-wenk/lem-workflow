@@ -1,5 +1,4 @@
 import { Type, type Static } from "@sinclair/typebox";
-import fp from "fastify-plugin";
 import type { FastifyPluginAsync } from "fastify";
 import type { WorkflowService } from "../application/workflow-service.js";
 
@@ -171,4 +170,4 @@ const workflowRoutes: FastifyPluginAsync<WorkflowRoutesOptions> = async (
   );
 };
 
-export default fp(workflowRoutes);
+export default workflowRoutes;

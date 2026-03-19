@@ -146,7 +146,9 @@ function buildThinkingRequest(request: WorkflowRequestRecord): ThinkingRequestCo
     requested_at: request.requested_at,
     client_context: {
       source: "lem-workflow",
-      surface: "workflow-preview"
+      surface: "workflow-preview",
+      workflow_run_id: request.id,
+      request_correlation_id: request.request_correlation_id
     }
   };
 }
