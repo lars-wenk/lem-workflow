@@ -8,7 +8,9 @@ const workflowNames: Record<WorkflowType, string> = {
   PREPARE_CLUSTER_PREVIEW_WORKFLOW: "PrepareClusterPreviewWorkflow",
   APPLY_FRAME_STRUCTURE_WORKFLOW: "ApplyFrameStructureWorkflow",
   APPLY_ALIGN_NOTES_IN_FRAME_WORKFLOW: "ApplyAlignNotesInFrameWorkflow",
-  APPLY_CLUSTER_RESULT_WORKFLOW: "ApplyClusterResultWorkflow"
+  APPLY_CLUSTER_RESULT_WORKFLOW: "ApplyClusterResultWorkflow",
+  CURATED_LEARNING_DATASET_INDEX_WORKFLOW: "CuratedLearningDatasetIndexWorkflow",
+  CURATED_LEARNING_DATASET_DELETE_WORKFLOW: "CuratedLearningDatasetDeleteWorkflow"
 };
 
 export function getTemporalWorkflowName(workflowType: WorkflowType): string {

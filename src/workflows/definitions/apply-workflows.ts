@@ -118,3 +118,15 @@ export async function ApplyClusterResultWorkflow(
 ): Promise<ApplyWorkflowResult> {
   return executeApplyWorkflow(input);
 }
+
+export async function CuratedLearningDatasetIndexWorkflow(
+  input: PreviewWorkflowInput
+): Promise<ApplyWorkflowResult> {
+  return executeApplyWorkflow(input);
+}
+
+export async function CuratedLearningDatasetDeleteWorkflow(
+  input: PreviewWorkflowInput
+): Promise<ApplyWorkflowResult> {
+  return executeApplyWorkflow(input);
+}

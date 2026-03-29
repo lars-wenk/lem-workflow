@@ -59,6 +59,42 @@ export function createWorkflowActivities(
       }
     },
     async executeApplyOperation(input) {
+      switch (input.request.workflow_type) {
+        case "CURATED_LEARNING_DATASET_INDEX_WORKFLOW":
+          return services.thinkingClient.indexCuratedLearningDataset({
+            learning_dataset_id: String(input.request.parameters.learning_dataset_id ?? ""),
+            learning_dataset_version_id: String(input.request.parameters.learning_dataset_version_id ?? "") || null,
+            learning_dataset_scope: typeof input.request.parameters.learning_dataset_scope === "string" ? input.request.parameters.learning_dataset_scope : null,
+            learning_dataset_type: typeof input.request.parameters.learning_dataset_type === "string" ? input.request.parameters.learning_dataset_type : null,
+            learning_dataset_category: typeof input.request.parameters.learning_dataset_category === "string" ? input.request.parameters.learning_dataset_category : null,
+            learning_dataset_title: typeof input.request.parameters.learning_dataset_title === "string" ? input.request.parameters.learning_dataset_title : null,
+            learning_dataset_description:
+              typeof input.request.parameters.learning_dataset_description === "string" || input.request.parameters.learning_dataset_description === null
+                ? input.request.parameters.learning_dataset_description
+                : null,
+            learning_dataset_keywords: Array.isArray(input.request.parameters.learning_dataset_keywords)
+              ? input.request.parameters.learning_dataset_keywords.filter((entry): entry is string => typeof entry === "string")
+              : [],
+            learning_dataset_payload:
+              input.request.parameters.learning_dataset_payload && typeof input.request.parameters.learning_dataset_payload === "object"
+                ? input.request.parameters.learning_dataset_payload as Record<string, unknown>
+                : null,
+            organization_id: input.request.organization_id,
+            canvas_id: input.request.canvas_id,
+            selected_node_ids: input.request.selected_node_ids
+          });
+        case "CURATED_LEARNING_DATASET_DELETE_WORKFLOW":
+          return services.thinkingClient.deleteCuratedLearningDataset({
+            learning_dataset_id: String(input.request.parameters.learning_dataset_id ?? ""),
+            learning_dataset_version_id: String(input.request.parameters.learning_dataset_version_id ?? "") || null,
+            organization_id: input.request.organization_id,
+            canvas_id: input.request.canvas_id,
+            selected_node_ids: input.request.selected_node_ids
+          });
+        default:
+          break;
+      }
+
       if (input.request.source_workflow_result_id === undefined) {
         throw new AppError({
           statusCode: 400,
@@ -277,3 +313,4 @@ function readGroupingPayload(
     }>
   };
 }
+

@@ -1,11 +1,38 @@
 import { AppError } from "../../platform/errors/app-error.js";
 import type { ThinkingRequestContract, ThinkingResultContract } from "./thinking-contracts.js";
 
+export type CuratedDatasetIndexRequest = {
+  learning_dataset_id: string;
+  learning_dataset_version_id?: string | null;
+  learning_dataset_scope?: string | null;
+  learning_dataset_type?: string | null;
+  learning_dataset_category?: string | null;
+  learning_dataset_title?: string | null;
+  learning_dataset_description?: string | null;
+  learning_dataset_keywords?: string[];
+  learning_dataset_payload?: Record<string, unknown> | null;
+  organization_id: string;
+  canvas_id: string;
+  selected_node_ids: string[];
+};
+
+export type CuratedDatasetDeleteRequest = {
+  learning_dataset_id: string;
+  learning_dataset_version_id?: string | null;
+  organization_id: string;
+  canvas_id: string;
+  selected_node_ids: string[];
+};
+
+export type CuratedDatasetOperationResult = Record<string, unknown>;
+
 export interface ThinkingClient {
   summarizeFrame(request: ThinkingRequestContract): Promise<ThinkingResultContract>;
   analyzeFrame(request: ThinkingRequestContract): Promise<ThinkingResultContract>;
   prepareStructure(request: ThinkingRequestContract): Promise<ThinkingResultContract>;
   getFrameInsights(request: ThinkingRequestContract): Promise<ThinkingResultContract>;
+  indexCuratedLearningDataset(request: CuratedDatasetIndexRequest): Promise<CuratedDatasetOperationResult>;
+  deleteCuratedLearningDataset(request: CuratedDatasetDeleteRequest): Promise<CuratedDatasetOperationResult>;
 }
 
 export class NullThinkingClient implements ThinkingClient {
@@ -22,6 +49,14 @@ export class NullThinkingClient implements ThinkingClient {
   }
 
   async getFrameInsights(): Promise<ThinkingResultContract> {
+    throw this.createError();
+  }
+
+  async indexCuratedLearningDataset(): Promise<CuratedDatasetOperationResult> {
+    throw this.createError();
+  }
+
+  async deleteCuratedLearningDataset(): Promise<CuratedDatasetOperationResult> {
     throw this.createError();
   }
 
@@ -56,10 +91,25 @@ export class HttpThinkingClient implements ThinkingClient {
     return this.post("/internal/thinking/frame-insights", request);
   }
 
+  async indexCuratedLearningDataset(request: CuratedDatasetIndexRequest): Promise<CuratedDatasetOperationResult> {
+    return this.postGeneric("/internal/curated-learning-datasets/index", request);
+  }
+
+  async deleteCuratedLearningDataset(request: CuratedDatasetDeleteRequest): Promise<CuratedDatasetOperationResult> {
+    return this.postGeneric("/internal/curated-learning-datasets/delete", request);
+  }
+
   private async post(
     path: string,
     body: ThinkingRequestContract
   ): Promise<ThinkingResultContract> {
+    return this.postGeneric(path, body);
+  }
+
+  private async postGeneric<TBody extends Record<string, unknown>, TResponse extends Record<string, unknown>>(
+    path: string,
+    body: TBody
+  ): Promise<TResponse> {
     const response = await fetch(`${this.baseUrl.replace(/\/$/, "")}${path}`, {
       method: "POST",
       headers: {
@@ -73,7 +123,7 @@ export class HttpThinkingClient implements ThinkingClient {
       throw await toThinkingAppError(response, "lem-thinking request failed.");
     }
 
-    return (await response.json()) as ThinkingResultContract;
+    return (await response.json()) as TResponse;
   }
 }
 

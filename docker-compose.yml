@@ -1,0 +1,41 @@
+services:
+  lem-workflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: lem-workflow:latest
+    container_name: lem-workflow
+    restart: unless-stopped
+    env_file:
+      - .env.docker
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3020
+    ports:
+      - "${LEM_WORKFLOW_PORT:-3020}:3020"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3020/internal/health').then((response)=>process.exit(response.ok?0:1)).catch(()=>process.exit(1))
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  lem-workflow-worker:
+    image: lem-workflow:latest
+    container_name: lem-workflow-worker
+    restart: unless-stopped
+    env_file:
+      - .env.docker
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3020
+    command: ["node", "dist/worker.js"]
+    depends_on:
+      lem-workflow:
+        condition: service_started

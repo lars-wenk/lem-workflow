@@ -56,6 +56,20 @@ const workflowPolicies: Record<WorkflowType, WorkflowPolicy> = {
     execution_mode_default: "ASYNC_DURABLE",
     default_timeout_seconds: 600,
     max_attempts: 3
+  },
+  CURATED_LEARNING_DATASET_INDEX_WORKFLOW: {
+    review_required: false,
+    result_kind: "apply_operation",
+    execution_mode_default: "ASYNC_DURABLE",
+    default_timeout_seconds: 600,
+    max_attempts: 3
+  },
+  CURATED_LEARNING_DATASET_DELETE_WORKFLOW: {
+    review_required: false,
+    result_kind: "apply_operation",
+    execution_mode_default: "ASYNC_DURABLE",
+    default_timeout_seconds: 300,
+    max_attempts: 3
   }
 };
 

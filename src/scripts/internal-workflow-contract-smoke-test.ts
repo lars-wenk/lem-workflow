@@ -7,15 +7,9 @@ import type { WorkflowRequestInput, WorkflowResultRecord } from "../modules/work
 import type { ApplicationServices } from "../platform/persistence/application-services.js";
 import { createMemoryServices } from "../platform/persistence/memory/create-memory-services.js";
 
-type Json =
-  | null
-  | boolean
-  | number
-  | string
-  | Json[]
-  | { [key: string]: Json };
+type Json = null | boolean | number | string | Json[] | { [key: string]: unknown };
 
-type JsonObject = { [key: string]: Json };
+type JsonObject = Record<string, unknown>;
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {

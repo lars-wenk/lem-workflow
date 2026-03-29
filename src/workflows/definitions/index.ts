@@ -1,7 +1,9 @@
 export {
   ApplyAlignNotesInFrameWorkflow,
   ApplyClusterResultWorkflow,
-  ApplyFrameStructureWorkflow
+  ApplyFrameStructureWorkflow,
+  CuratedLearningDatasetDeleteWorkflow,
+  CuratedLearningDatasetIndexWorkflow
 } from "./apply-workflows.js";
 export {
   AlignNotesInFrameWorkflow,

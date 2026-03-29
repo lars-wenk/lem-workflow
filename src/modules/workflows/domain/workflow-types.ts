@@ -8,7 +8,9 @@ export type WorkflowType =
   | "PREPARE_CLUSTER_PREVIEW_WORKFLOW"
   | "APPLY_FRAME_STRUCTURE_WORKFLOW"
   | "APPLY_ALIGN_NOTES_IN_FRAME_WORKFLOW"
-  | "APPLY_CLUSTER_RESULT_WORKFLOW";
+  | "APPLY_CLUSTER_RESULT_WORKFLOW"
+  | "CURATED_LEARNING_DATASET_INDEX_WORKFLOW"
+  | "CURATED_LEARNING_DATASET_DELETE_WORKFLOW";
 
 export type WorkflowExecutionMode = "SYNC_SHORT_ACTION" | "ASYNC_DURABLE" | "FUTURE_STREAMING";
 
@@ -41,6 +43,16 @@ export type WorkflowParameters = {
   cluster_goal?: "theme_detection" | "dedupe" | "synthesis";
   include_edges?: boolean;
   review_mode?: "required" | "optional";
+  operation?: "index" | "delete" | "update";
+  learning_dataset_id?: string;
+  learning_dataset_version_id?: string;
+  learning_dataset_scope?: string;
+  learning_dataset_type?: string;
+  learning_dataset_category?: string;
+  learning_dataset_title?: string;
+  learning_dataset_description?: string | null;
+  learning_dataset_keywords?: string[];
+  learning_dataset_payload?: Record<string, unknown>;
 };
 
 export type WorkflowScopeSnapshot = {

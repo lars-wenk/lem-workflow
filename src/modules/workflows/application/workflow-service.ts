@@ -339,7 +339,11 @@ export class WorkflowService {
       });
     }
 
-    if (input.requested_action === "apply" && !input.workflow_type.startsWith("APPLY_")) {
+    const directApplyWorkflow =
+      input.workflow_type === "CURATED_LEARNING_DATASET_INDEX_WORKFLOW" ||
+      input.workflow_type === "CURATED_LEARNING_DATASET_DELETE_WORKFLOW";
+
+    if (input.requested_action === "apply" && !input.workflow_type.startsWith("APPLY_") && !directApplyWorkflow) {
       throw new AppError({
         statusCode: 400,
         code: "apply_not_supported",

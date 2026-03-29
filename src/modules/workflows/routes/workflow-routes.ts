@@ -24,7 +24,21 @@ const workflowParametersSchema = Type.Object({
   review_mode: Type.Optional(Type.Union([
     Type.Literal("required"),
     Type.Literal("optional")
-  ]))
+  ])),
+  operation: Type.Optional(Type.Union([
+    Type.Literal("index"),
+    Type.Literal("delete"),
+    Type.Literal("update")
+  ])),
+  learning_dataset_id: Type.Optional(Type.String()),
+  learning_dataset_version_id: Type.Optional(Type.String()),
+  learning_dataset_scope: Type.Optional(Type.String()),
+  learning_dataset_type: Type.Optional(Type.String()),
+  learning_dataset_category: Type.Optional(Type.String()),
+  learning_dataset_title: Type.Optional(Type.String()),
+  learning_dataset_description: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  learning_dataset_keywords: Type.Optional(Type.Array(Type.String())),
+  learning_dataset_payload: Type.Optional(Type.Record(Type.String(), Type.Unknown()))
 });
 
 const workflowStartBodySchema = Type.Object({
@@ -37,7 +51,9 @@ const workflowStartBodySchema = Type.Object({
     Type.Literal("PREPARE_CLUSTER_PREVIEW_WORKFLOW"),
     Type.Literal("APPLY_FRAME_STRUCTURE_WORKFLOW"),
     Type.Literal("APPLY_ALIGN_NOTES_IN_FRAME_WORKFLOW"),
-    Type.Literal("APPLY_CLUSTER_RESULT_WORKFLOW")
+    Type.Literal("APPLY_CLUSTER_RESULT_WORKFLOW"),
+    Type.Literal("CURATED_LEARNING_DATASET_INDEX_WORKFLOW"),
+    Type.Literal("CURATED_LEARNING_DATASET_DELETE_WORKFLOW")
   ]),
   organization_id: Type.String(),
   team_id: Type.Optional(Type.String()),
